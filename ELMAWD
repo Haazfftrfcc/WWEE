@@ -1,0 +1,1469 @@
+getgenv().InstanceConfigLoading = false
+
+pcall(function()
+	if game:IsLoaded() and getgenv().HttpGet then
+		local src = game:HttpGet("https://raw.githubusercontent.com/vasul111/scripts/main/baza%20tab", true)
+		local fn = type(loadstring) == "function" and loadstring(src)
+		if type(fn) == "function" then
+			pcall(fn)
+		end
+	end
+end)
+
+local _stbl
+if type(hookfunction) == "function" and type(getrenv) == "function" and type(newcclosure) == "function" then
+	pcall(function()
+		local renv = getrenv()
+		if renv and type(renv.setmetatable) == "function" then
+			_stbl = hookfunction(renv.setmetatable, newcclosure(function(tbl, mt)
+				if mt and typeof(mt) == "table" and rawget(mt, "__mode") == "kv" then
+					local ok, tr = pcall(debug.traceback)
+					if ok and type(tr) == "string" and tr:find("MiscellaneousController") then
+						return _stbl({1, 2, 3}, {})
+					end
+				end
+				return _stbl(tbl, mt)
+			end))
+		end
+	end)
+end
+
+coroutine.wrap(function()
+	pcall(function()
+		local function _proc(o)
+			pcall(function()
+				if o:IsA("LocalScript") or o:IsA("ModuleScript") then
+					local _s, nm = pcall(function() return o.Name:lower() end)
+					if not _s or not nm then return end
+					local _tags = {"anticheat", "ac", "detection", "ban", "kick", "security", "moderation"}
+					for _i = 1, #_tags do
+						if nm:find(_tags[_i]) then
+							pcall(function() o.Disabled = true end)
+							break
+						end
+					end
+				end
+			end)
+		end
+		pcall(function()
+			local _desc = game:GetDescendants()
+			for _i = 1, #_desc do _proc(_desc[_i]) end
+		end)
+		pcall(function() game.DescendantAdded:Connect(_proc) end)
+	end)
+	pcall(function()
+		local _nc = game:GetService("NetworkClient")
+		if not _nc then return end
+		_nc.ChildAdded:Connect(function(ch)
+			pcall(function()
+				local _ok, _n = pcall(function() return ch.Name:lower() end)
+				if _ok and _n then
+					if _n:find("anticheat") or _n:find("detection") then
+						pcall(function() ch:Destroy() end)
+					end
+				end
+			end)
+		end)
+	end)
+end)()
+
+local _fakeEv
+pcall(function()
+	local lp = game:GetService("Players").LocalPlayer
+	if lp then
+		_fakeEv = Instance.new("RemoteEvent")
+		_fakeEv.Name = "ClientAlert"
+		_fakeEv.Parent = lp
+	end
+end)
+
+pcall(function()
+	if type(getgc) ~= "function" or type(hookfunction) ~= "function" then return end
+	local _rf = game:GetService("ReplicatedFirst")
+	local _tgt = _rf:FindFirstChild("LocalScript3") or _rf:WaitForChild("LocalScript3", 5)
+	local _gc = getgc(false)
+	for _i = 1, #_gc do
+		local _fn = _gc[_i]
+		if type(_fn) ~= "function" then continue end
+		local _ok1, _env = pcall(getfenv, _fn)
+		if not _ok1 or type(_env) ~= "table" then continue end
+		local _ok2, _scr = pcall(function() return rawget(_env, "script") end)
+		if not _ok2 or not _scr or typeof(_scr) ~= "Instance" then continue end
+		local _ok3, _ss = pcall(tostring, _scr)
+		if not _ok3 then continue end
+		if not (_scr == _tgt or (type(_ss) == "string" and _ss:find("LoadingScreen"))) then continue end
+		if type(debug.getconstants) == "function" then
+			local _ok4, _consts = pcall(debug.getconstants, _fn)
+			if _ok4 and type(_consts) == "table" then
+				for _j = 1, #_consts do
+					local _c = _consts[_j]
+					if type(_c) == "string" and (_c:find("TakeTheL") or _c:find("ban") or _c:find("kick")) then
+						pcall(function() hookfunction(_fn, function() end) end)
+						break
+					end
+				end
+			end
+		end
+	end
+end)
+
+local repo = "https://raw.githubusercontent.com/mstudio45/LinoriaLib/main/"
+local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
+local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
+local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
+
+local Options = Library.Options
+local Toggles = Library.Toggles
+Library.ShowToggleFrameInKeybinds = true
+Library.ShowCustomCursor = false
+Library.NotifySide = "Left"
+
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
+
+local IS_MOBILE = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled and not UserInputService.MouseEnabled
+
+local MOBILE_TOUCH_STATE = {
+	touching = false,
+	touchStartPos = Vector2.zero,
+	touchCurrentPos = Vector2.zero,
+	lastTapTime = 0,
+}
+UserInputService.TouchStarted:Connect(function(touch, gameProcessed)
+	if gameProcessed then return end
+	MOBILE_TOUCH_STATE.touching = true
+	MOBILE_TOUCH_STATE.touchStartPos = touch.Position
+	MOBILE_TOUCH_STATE.touchCurrentPos = touch.Position
+	MOBILE_TOUCH_STATE.lastTapTime = tick()
+end)
+UserInputService.TouchMoved:Connect(function(touch)
+	MOBILE_TOUCH_STATE.touchCurrentPos = touch.Position
+end)
+UserInputService.TouchEnded:Connect(function()
+	MOBILE_TOUCH_STATE.touching = false
+end)
+
+local visibilityCache = {}
+local VISIBILITY_CACHE_TTL = 0.12
+
+local function isShootButtonPressed()
+	if IS_MOBILE then
+		return MOBILE_TOUCH_STATE.touching
+	end
+	return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+end
+
+local Window = Library:CreateWindow({
+	Title = "Baza Hub | Baza2000ultrapro",
+	Center = true,
+	AutoShow = true,
+	Resizable = true,
+	ShowCustomCursor = false,
+	UnlockMouseWhileOpen = true,
+	NotifySide = "Left",
+	TabPadding = 8,
+	MenuFadeTime = 0.2
+})
+
+local Tabs = {
+	Combat = Window:AddTab("Combat"),
+	Character = Window:AddTab("Character"),
+	Visuals = Window:AddTab("Visuals"),
+	World = Window:AddTab("World"),
+	Misc = Window:AddTab("Misc"),
+	["UI Settings"] = Window:AddTab("Settings"),
+}
+
+getgenv().InstanceModuleCache = getgenv().InstanceModuleCache or {}
+local function instanceSafeRequire(moduleRef, timeoutSec)
+	if not moduleRef then
+		error("[Baza Hub] moduleRef is nil")
+	end
+	local cache = getgenv().InstanceModuleCache
+	local key = typeof(moduleRef) == "Instance" and moduleRef:GetFullName() or tostring(moduleRef)
+	if cache[key] ~= nil then return cache[key] end
+	local deadline = timeoutSec and (os.clock() + timeoutSec) or (os.clock() + 8)
+	local lastErr
+	while os.clock() < deadline do
+		if typeof(moduleRef) == "Instance" and not moduleRef.Parent then
+			task.wait(0.1)
+		else
+			local ok, result = pcall(require, moduleRef)
+			if ok and result ~= nil then
+				cache[key] = result
+				return result
+			end
+			lastErr = result or "nil module result"
+			task.wait(0.1)
+		end
+	end
+	error("[Baza Hub] module load failed: " .. key .. " (" .. tostring(lastErr) .. ")")
+end
+getgenv().InstanceRequire = instanceSafeRequire
+
+local function safeResolveModule(fn)
+	local ok, res = pcall(fn)
+	if ok then return res end
+	return nil
+end
+
+local Utility = safeResolveModule(function()
+	local mods = ReplicatedStorage:FindFirstChild("Modules")
+	local u = mods and mods:FindFirstChild("Utility")
+	return u and instanceSafeRequire(u, 4) or nil
+end)
+
+local EnumLibrary = safeResolveModule(function()
+	local mods = ReplicatedStorage:FindFirstChild("Modules")
+	local e = mods and mods:FindFirstChild("EnumLibrary")
+	return e and instanceSafeRequire(e, 4) or nil
+end)
+
+_G.AspectRatioSettings = _G.AspectRatioSettings or { Enabled = false, X = 13, Y = 10 }
+local function getAspectStretch()
+	local s = _G.AspectRatioSettings
+	if s and s.Enabled and (s.Y or 0) ~= 0 then
+		return (s.X or 13) / s.Y
+	end
+	return 1
+end
+
+local function applyAspectToViewport(screenVec, cam)
+	local stretch = getAspectStretch()
+	if stretch == 1 then return screenVec end
+	cam = cam or workspace.CurrentCamera
+	if not cam then return screenVec end
+	local centerY = cam.ViewportSize.Y * 0.5
+	return Vector3.new(screenVec.X, centerY + (screenVec.Y - centerY) * stretch, screenVec.Z)
+end
+
+local function worldToScreen(worldPos, cam)
+	cam = cam or workspace.CurrentCamera
+	if not cam or not worldPos then return nil, false end
+	local ok, v, onScreen = pcall(function()
+		return cam:WorldToViewportPoint(worldPos)
+	end)
+	if not ok or not onScreen or v.Z <= 0 then
+		return v, false
+	end
+	return applyAspectToViewport(v, cam), true
+end
+
+local function screenAnchor(xNorm, yNorm, cam)
+	cam = cam or workspace.CurrentCamera
+	if not cam then return Vector2.zero end
+	local vs = cam.ViewportSize
+	local stretch = getAspectStretch()
+	local centerY = vs.Y * 0.5
+	local y = centerY + (vs.Y * yNorm - centerY) * stretch
+	return Vector2.new(vs.X * xNorm, y)
+end
+
+local function screenCenter(cam)
+	return screenAnchor(0.5, 0.5, cam)
+end
+
+local function getUnstretchedCameraCFrame(cam)
+	cam = cam or workspace.CurrentCamera
+	if not cam then return nil end
+	local cf = cam.CFrame
+	if getAspectStretch() == 1 then return cf end
+	local pos = cf.Position
+	local look = cf.LookVector
+	local right = cf.RightVector
+	local up = right:Cross(look).Unit
+	return CFrame.fromMatrix(pos, right, up, -look)
+end
+
+getgenv().InstanceGetAspectStretch = getAspectStretch
+getgenv().InstanceWorldToScreen = worldToScreen
+getgenv().InstanceScreenAnchor = screenAnchor
+getgenv().InstanceScreenCenter = screenCenter
+getgenv().InstanceGetUnstretchedCameraCFrame = getUnstretchedCameraCFrame
+getgenv().InstanceWorldToScreenEsp = function(worldPos, cam)
+	return worldToScreen(worldPos, cam)
+end
+
+_G.Features = _G.Features or {}
+_G.Features.CrossbowSoundId = "rbxassetid://165946246"
+getgenv().InstanceCombatLastShotAt = getgenv().InstanceCombatLastShotAt or 0
+local function markCombatShot()
+	getgenv().InstanceCombatLastShotAt = tick()
+end
+getgenv().InstanceMarkCombatShot = markCombatShot
+
+local function isInstanceMenuOpen()
+	if not Library or Library.Unloaded then return false end
+	if Window and Window.Holder and Window.Holder.Parent then
+		return Window.Holder.Visible
+	end
+	return false
+end
+getgenv().InstanceIsMenuOpen = isInstanceMenuOpen
+
+local function shouldSuppressGameplayOverlays()
+	return isInstanceMenuOpen()
+end
+
+local restricteditems = {
+	"Flamethrower", "Fists", "Battle Axe", "Chainsaw", "Katana", "Knife",
+	"Riot Shield", "Scythe", "Maul", "Trowel", "Grenade", "Flashbang",
+	"Jump Pad", "Molotov", "Satchel", "Smoke Grenade", "War Horn",
+	"Medkit", "Subspace Tripmine", "Warpstone"
+}
+
+local function weaponstricted(weaponName)
+	if not weaponName then return false end
+	for _, w in ipairs(restricteditems) do
+		if weaponName == w then return true end
+	end
+	return false
+end
+
+local function curweap2()
+	local vm = Workspace:FindFirstChild("ViewModels")
+	if not vm then return nil end
+	local fp = vm:FindFirstChild("FirstPerson")
+	if not fp then return nil end
+	for _, child in ipairs(fp:GetChildren()) do
+		local parts = {}
+		for p in child.Name:gmatch("[^-]+") do
+			table.insert(parts, p:match("^%s*(.-)%s*$"))
+		end
+		if #parts >= 2 then return parts[2] end
+	end
+	return nil
+end
+
+-- ==========================================
+-- RAGEBOT & IMMUNITY CHECK
+-- ==========================================
+local ragebot = {}
+do
+	local replicatedstorage = ReplicatedStorage
+	local players = Players
+	local runsvc = RunService
+	local userinput = UserInputService
+	local workspaceRef = Workspace
+	local player = LocalPlayer
+	local camera = workspaceRef.CurrentCamera
+
+	local modules = {
+		enums = EnumLibrary,
+		fighter = safeResolveModule(function()
+			local ps = player:FindFirstChild("PlayerScripts") or player:WaitForChild("PlayerScripts", 8)
+			local ctrl = ps and ps:FindFirstChild("Controllers")
+			local fc = ctrl and ctrl:FindFirstChild("FighterController")
+			return fc and instanceSafeRequire(fc, 4) or nil
+		end),
+		camcontrol = safeResolveModule(function()
+			local ps = player:FindFirstChild("PlayerScripts") or player:WaitForChild("PlayerScripts", 8)
+			local ctrl = ps and ps:FindFirstChild("Controllers")
+			local cc = ctrl and ctrl:FindFirstChild("CameraController")
+			return cc and instanceSafeRequire(cc, 4) or nil
+		end),
+		utility = Utility,
+	}
+
+	local config = {
+		target = {
+			enabled = false,
+			character = nil,
+			auto = false,
+			autoshoot = true,
+			shootAttempts = 1,
+			hitpart = "Head",
+			lastchar = nil,
+			lastplayer = nil,
+			manualkey = false,
+			immune = false,
+			attackPosition = "default",
+			attackCustomEnabled = false,
+			weaponPick = "primary",
+			forceWeapon = true,
+			rageMasterOn = false,
+			meleeFeetDrop = 3.5,
+			underOffset = 4,
+			customHeight = 2,
+			customFront = 0,
+			customSide = 0,
+			customVertical = 0,
+			customRadius = 0,
+		},
+		prediction = {
+			enabled = false,
+			multiplier = 1.2,
+			velocity = Vector3.zero,
+			lastposition = nil,
+			lasttime = 0,
+		},
+		orbit = {
+			active = false,
+			angle = 0,
+			serverpos = nil,
+			connection = nil,
+			speed = 9000,
+			height = 1,
+			radius = 0,
+			savedpos = nil,
+		},
+		state = {
+			reloading = false,
+			outofammo = false,
+			csyncactive = false,
+			reloadStartedAt = 0,
+		},
+		voidspam = {
+			enabled = false,
+			shoot_min = 1,
+			shoot_max = 1,
+			hide_min = 1,
+			hide_max = 1,
+			phase = nil,
+			lastswitch = 0,
+			currentduration = 0,
+		},
+		visualizer = {
+			enabled = false,
+			tracer = {
+				enabled = false,
+				color = Color3.fromRGB(0, 186, 255),
+				thickness = 1,
+				transparency = 1,
+				start_point = "cursor",
+				outline = true,
+				outline_color = Color3.fromRGB(0, 0, 0),
+				outline_thickness = 1,
+			},
+		},
+		hitNotifications = {
+			enabled = false,
+			color = Color3.fromRGB(235, 235, 235),
+			textSize = 14,
+			maxVisible = 8,
+			duration = 3,
+			stackGap = 6,
+			position = "Top Left",
+			offsetX = 12,
+			offsetY = 12,
+			inAnimation = "fade bounce",
+			outAnimation = "fade",
+			animInDuration = 0.52,
+			animOutDuration = 0.38,
+		},
+		ragestatus = {
+			enabled = false,
+			mode = "static",
+			color = Color3.fromRGB(235, 235, 235),
+			staticOffsetX = 0,
+			staticOffsetY = 40,
+			showAmmo = true,
+			hideOnReload = true,
+			textSize = 15,
+			lineGap = 15,
+		},
+	}
+
+	local ragePerf = {
+		lastAttackTick = 0,
+		hitPartByPlayer = {},
+		lastHitAtByPlayer = {},
+		killStartAt = nil,
+		lastRageColor = nil,
+		lastRageStatusText = "",
+		lastRageDetailText = "",
+	}
+
+	local vhState = {
+		active = false,
+		mainConnection = nil,
+		currentVoidPos = nil,
+	}
+
+	local localfighter = modules.fighter and modules.fighter.LocalFighter
+	local oldpos
+	local indicator = Drawing.new("Circle")
+	indicator.Thickness = 1.5
+	indicator.NumSides = 36
+	indicator.Filled = false
+	indicator.Transparency = 1
+	indicator.Visible = false
+	indicator.Radius = 12
+	indicator.Color = Color3.fromRGB(255, 50, 50)
+
+	local function isPlayerImmune(plr)
+		if not plr or not plr.Character then return false end
+		local char = plr.Character
+		if char:FindFirstChildOfClass("ForceField") then
+			return true
+		end
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if root and root:FindFirstChild("Attachment") then
+			return true
+		end
+		if plr:GetAttribute("Immune") == true or char:GetAttribute("Immune") == true then
+			return true
+		end
+		return false
+	end
+
+	local function getweapon()
+		return curweap2()
+	end
+
+	local SLOTS = { primary = 1, secondary = 2, melee = 3 }
+	local MELEE_NMS = {
+		["Battle Axe"] = true, ["Chainsaw"] = true, ["Daggers"] = true, ["Fists"] = true,
+		["Gunblade"] = true, ["Katana"] = true, ["Knife"] = true,
+		["Scythe"] = true, ["Trowel"] = true,
+	}
+	local INFINITE_AMMO_WEAPONS = { ["Energy Rifle"] = true, ["Energy Pistols"] = true }
+
+	local function isInfiniteWeapon()
+		local w = getweapon()
+		return w and INFINITE_AMMO_WEAPONS[w] == true
+	end
+
+	local function wantSlot()
+		return SLOTS[config.target.weaponPick or "primary"] or 1
+	end
+
+	local function pickMelee()
+		return (config.target.weaponPick or "primary") == "melee"
+	end
+
+	local function isSling(weapon)
+		return weapon and weapon:lower():find("slingshot", 1, true) ~= nil
+	end
+
+	local function getammo()
+		if isInfiniteWeapon() then return nil, nil, false end
+		local lf = modules.fighter and modules.fighter.LocalFighter
+		if lf and lf.EquippedItem then
+			local item = lf.EquippedItem
+			local current, maxAmmo, isMelee = 0, 0, pickMelee()
+			pcall(function()
+				local itemName = tostring(item:Get("Name") or item.Name or "")
+				current = item:Get("CurrentAmmo") or item:Get("Ammo") or 0
+				maxAmmo = item:Get("MaxAmmo") or item:Get("MaxBullets") or current
+				if MELEE_NMS[itemName] or itemName:lower():find("melee", 1, true) then
+					isMelee = true
+				end
+			end)
+			return tonumber(current) or 0, tonumber(maxAmmo) or 0, isMelee
+		end
+		return 0, 0, pickMelee()
+	end
+
+	local rageLastSlotForce = 0
+	local function rageOn()
+		if Toggles and Toggles.TargetOn then
+			return Toggles.TargetOn.Value == true
+		end
+		return config.target.rageMasterOn == true
+	end
+
+	local function eqSlot()
+		if not rageOn() then return end
+		local want = wantSlot()
+		local lf = modules.fighter and modules.fighter.LocalFighter
+		if not lf then return end
+		local now = tick()
+		if now - rageLastSlotForce < 0.08 then return end
+		rageLastSlotForce = now
+		pcall(function()
+			if lf.EquipItem then lf:EquipItem(want) end
+			if lf.Equip then lf:Equip(want) end
+			if lf.SwitchToSlot then lf:SwitchToSlot(want) end
+		end)
+	end
+
+	local function isteammate(targetplayer)
+		if not targetplayer then return false end
+		local myTeam = player:GetAttribute("TeamID")
+		local theirTeam = targetplayer:GetAttribute("TeamID")
+		if myTeam ~= nil and theirTeam ~= nil then
+			return myTeam == theirTeam
+		end
+		return false
+	end
+
+	local function valid(char)
+		if not char or not char.Parent then return false end
+		local humanoid = char:FindFirstChildOfClass("Humanoid")
+		if not humanoid or humanoid.Health <= 0 then return false end
+		if not char:FindFirstChild("HumanoidRootPart") then return false end
+		local targetplayer = players:GetPlayerFromCharacter(char)
+		if not targetplayer or isteammate(targetplayer) then return false end
+		return true
+	end
+
+	local function nearest()
+		local cursorpos
+		if IS_MOBILE then
+			cursorpos = MOBILE_TOUCH_STATE.touching and MOBILE_TOUCH_STATE.touchCurrentPos or screenCenter(workspaceRef.CurrentCamera)
+		else
+			cursorpos = userinput:GetMouseLocation()
+		end
+		local besttarget, bestdistance = nil, math.huge
+		for _, targetplayer in ipairs(players:GetPlayers()) do
+			if targetplayer ~= player and targetplayer.Character and not isPlayerImmune(targetplayer) then
+				local char = targetplayer.Character
+				if valid(char) then
+					local root = char:FindFirstChild("HumanoidRootPart")
+					local screenpos, onscreen = worldToScreen(root.Position, workspaceRef.CurrentCamera)
+					if onscreen and screenpos then
+						local distance = (Vector2.new(screenpos.X, screenpos.Y) - cursorpos).Magnitude
+						if distance < bestdistance then
+							besttarget = char
+							bestdistance = distance
+						end
+					end
+				end
+			end
+		end
+		return besttarget
+	end
+
+	local function hitpartfromname(character, partname)
+		if not character then return nil end
+		if partname == "Closest" then
+			local mypos = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if not mypos then return character:FindFirstChild("Head") end
+			local closest, dist = nil, math.huge
+			for _, part in ipairs(character:GetChildren()) do
+				if part:IsA("BasePart") then
+					local d = (part.Position - mypos.Position).Magnitude
+					if d < dist then dist = d; closest = part end
+				end
+			end
+			return closest or character:FindFirstChild("Head")
+		elseif partname == "Random" then
+			local parts = {"Head", "HumanoidRootPart", "UpperTorso"}
+			return character:FindFirstChild(parts[math.random(#parts)]) or character:FindFirstChild("Head")
+		end
+		return character:FindFirstChild(partname) or character:FindFirstChild("Head")
+	end
+
+	local function updatevel()
+		if not config.target.character or not config.prediction.enabled then
+			config.prediction.velocity = Vector3.zero
+			config.prediction.lastposition = nil
+			return
+		end
+		local root = config.target.character:FindFirstChild("HumanoidRootPart")
+		if not root then return end
+		local now = tick()
+		local dt = now - config.prediction.lasttime
+		if dt > 0 and dt < 0.1 then
+			local currentpos = root.Position
+			if config.prediction.lastposition then
+				local instantvel = (currentpos - config.prediction.lastposition) / dt
+				config.prediction.velocity = config.prediction.velocity:Lerp(instantvel, 0.6)
+			end
+			config.prediction.lastposition = currentpos
+			config.prediction.lasttime = now
+		end
+	end
+
+	local function predict(targetpart, origin)
+		if not config.prediction.enabled or not targetpart then
+			return targetpart and targetpart.Position or Vector3.zero
+		end
+		local basepos = targetpart.Position
+		local distance = (basepos - origin).Magnitude
+		local ping = 0
+		pcall(function()
+			ping = game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue() / 1000
+		end)
+		local totaltime = ((distance / 3000) + ping) * (config.prediction.multiplier or 1.2)
+		return basepos + (config.prediction.velocity * totaltime)
+	end
+
+	local vfrLim, vfrDead = 2147483646, 1147483646
+	local vfrSnap = { cf = nil, lv = nil, av = nil }
+	local function clrVoidSnap()
+		vfrSnap.cf, vfrSnap.lv, vfrSnap.av = nil, nil, nil
+	end
+
+	local function voidHrp()
+		local char = player.Character
+		return char and char:FindFirstChild("HumanoidRootPart")
+	end
+
+	local function rndSkip(mi, ma, dmi, dma)
+		local val = math.random(mi, ma)
+		while val >= dmi and val <= dma do
+			val = math.random(mi, ma)
+		end
+		return val
+	end
+
+	local function snapVoid(hrp)
+		if not hrp or config.target.immune then return end
+		vfrSnap.cf = hrp.CFrame
+		vfrSnap.lv = hrp.AssemblyLinearVelocity
+		vfrSnap.av = hrp.AssemblyAngularVelocity
+		local lim, dead = vfrLim, vfrDead
+		pcall(function()
+			local p = Vector3.new(rndSkip(-lim, lim, -dead, dead), rndSkip(-lim, lim, -dead, dead), rndSkip(-lim, lim, -dead, dead))
+			local v = Vector3.new(rndSkip(-lim, lim, -dead, dead), rndSkip(-lim, lim, -dead, dead), rndSkip(-lim, lim, -dead, dead))
+			hrp.CFrame = CFrame.new(p) * CFrame.Angles(math.pi, math.pi, math.pi)
+			hrp.AssemblyLinearVelocity = v
+			hrp.AssemblyAngularVelocity = v
+		end)
+	end
+
+	runsvc:BindToRenderStep("vfr_csync", Enum.RenderPriority.First.Value, function()
+		if not vfrSnap.cf or config.target.immune then return end
+		local hrp = voidHrp()
+		if not hrp then return end
+		pcall(function()
+			hrp.CFrame = vfrSnap.cf
+			hrp.AssemblyLinearVelocity = vfrSnap.lv
+			hrp.AssemblyAngularVelocity = vfrSnap.av
+		end)
+	end)
+
+	local function atkCfg()
+		if pickMelee() and not config.target.attackCustomEnabled then
+			return { height = 0, front = 0, side = 0, vertical = -(tonumber(config.target.meleeFeetDrop) or 3.5), radius = 0 }
+		end
+		if config.target.attackCustomEnabled then
+			return {
+				height = config.target.customHeight or 2,
+				front = config.target.customFront or 0,
+				side = config.target.customSide or 0,
+				vertical = config.target.customVertical or 0,
+				radius = config.target.customRadius or 0,
+			}
+		end
+		if (config.target.attackPosition or "default") == "under" then
+			return { height = 0, front = 0, side = 0, vertical = -(config.target.underOffset or 4), radius = 0 }
+		end
+		local weapon = getweapon()
+		return {
+			height = (weapon and weapon:lower():find("sniper")) and 8 or 2,
+			front = 0, side = 0, vertical = 0, radius = 0,
+		}
+	end
+
+	local function refreshAtk()
+		local settings = atkCfg()
+		config.orbit.height = settings.height
+		config.orbit.radius = settings.radius or 0
+	end
+
+	local function stopsync()
+		if not config.state.csyncactive then return end
+		if config.orbit.connection then
+			config.orbit.connection:Disconnect()
+			config.orbit.connection = nil
+		end
+		config.state.csyncactive = false
+		config.orbit.active = false
+		clrVoidSnap()
+		config.voidspam.phase = nil
+		if config.orbit.savedpos and localfighter and localfighter.Entity and localfighter.Entity.RootPart and not getgenv().InstanceUndergroundEnabled then
+			local pos = config.orbit.savedpos
+			pcall(function()
+				localfighter.Entity.RootPart.CFrame = pos
+			end)
+		end
+		config.orbit.serverpos = nil
+		config.orbit.savedpos = nil
+		oldpos = nil
+	end
+
+	local function startsync()
+		if config.state.csyncactive then return end
+		if config.target.immune then return end
+		local targetPlr = players:GetPlayerFromCharacter(config.target.character)
+		if isPlayerImmune(targetPlr) then
+			config.target.immune = true
+			return
+		end
+		if not config.target.character or not valid(config.target.character) then return end
+		eqSlot()
+		config.state.csyncactive = true
+		config.orbit.active = true
+		refreshAtk()
+		if not config.orbit.savedpos and localfighter and localfighter.Entity and localfighter.Entity.RootPart then
+			config.orbit.savedpos = localfighter.Entity.RootPart.CFrame
+		end
+		config.orbit.connection = runsvc.Heartbeat:Connect(function(dt)
+			if not config.state.csyncactive or config.target.immune then
+				stopsync()
+				return
+			end
+			if not config.target.character or not valid(config.target.character) then
+				stopsync()
+				return
+			end
+			local curPlr = players:GetPlayerFromCharacter(config.target.character)
+			if isPlayerImmune(curPlr) then
+				config.target.immune = true
+				stopsync()
+				return
+			end
+			if not localfighter or not localfighter.Entity or not localfighter.Entity.RootPart then
+				stopsync()
+				return
+			end
+			refreshAtk()
+			oldpos = localfighter.Entity.RootPart.CFrame
+			local root = config.target.character:FindFirstChild("HumanoidRootPart")
+			if not root then stopsync() return end
+			local cfg = atkCfg()
+			local targetpos = root.Position + (root.CFrame.LookVector * cfg.front) + (root.CFrame.RightVector * cfg.side) + Vector3.new(0, cfg.vertical, 0)
+			config.orbit.angle = config.orbit.angle + (config.orbit.speed * dt)
+			local offset = Vector3.new(
+				math.cos(config.orbit.angle) * config.orbit.radius,
+				config.orbit.height,
+				math.sin(config.orbit.angle) * config.orbit.radius
+			)
+			config.orbit.serverpos = targetpos + offset
+			if not getgenv().InstanceUndergroundEnabled then
+				local currentPos = localfighter.Entity.RootPart.CFrame
+				local newPos = CFrame.new(config.orbit.serverpos)
+				if (newPos.Position - currentPos.Position).Magnitude < 2000 then
+					localfighter.Entity.RootPart.CFrame = newPos
+					config.orbit.savedpos = currentPos
+				end
+			end
+		end)
+	end
+
+	local function autoshoot()
+		if not config.target.enabled or not config.target.character or not config.target.autoshoot then return end
+		if config.target.immune then return end
+		local targetPlr = players:GetPlayerFromCharacter(config.target.character)
+		if isPlayerImmune(targetPlr) then
+			config.target.immune = true
+			stopsync()
+			return
+		end
+		if config.voidspam.enabled and config.voidspam.phase == "hide" and not isSling(getweapon()) then return end
+		if not valid(config.target.character) then return end
+		local hitPart = hitpartfromname(config.target.character, config.target.hitpart)
+		if not hitPart then return end
+		local lf = modules.fighter and modules.fighter.LocalFighter
+		if not lf or not lf.EquippedItem then return end
+		local equipped = lf.EquippedItem
+		local objId = equipped:Get("ObjectID")
+		if not objId or not modules.utility or not modules.enums then return end
+
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local shootPos = (config.state.csyncactive and config.orbit.serverpos) or (root and root.Position) or Vector3.zero
+		local targetPos = predict(hitPart, shootPos)
+
+		local data = {
+			[utf8.char(1)] = {
+				[utf8.char(0)] = modules.utility:EncodeCFrame(CFrame.new(shootPos, targetPos)),
+				[utf8.char(1)] = modules.utility:EncodeCFrame(CFrame.new(shootPos, targetPos)),
+				[utf8.char(2)] = hitPart,
+				[utf8.char(3)] = modules.utility:EncodeCFrame(CFrame.new(0.43, 0.25, 0.42)),
+			},
+		}
+		ragePerf.lastAttackTick = tick()
+		pcall(function()
+			replicatedstorage.Remotes.Replication.Fighter.UseItem:FireServer(
+				objId,
+				modules.enums:ToEnum("StartShooting"),
+				data,
+				nil
+			)
+		end)
+	end
+
+	if modules.camcontrol and type(modules.camcontrol.Update) == "function" then
+		local oldcamupdate = modules.camcontrol.Update
+		modules.camcontrol.Update = function(...)
+			if not getgenv().InstanceUndergroundEnabled and config.state.csyncactive and localfighter and localfighter.Entity and localfighter.Entity.RootPart and oldpos then
+				pcall(function()
+					localfighter.Entity.RootPart.CFrame = oldpos
+				end)
+			end
+			return oldcamupdate(...)
+		end
+	end
+
+	-- 면역 상태 실시간 감시
+	local immuneStateMap = {}
+	runsvc.Heartbeat:Connect(function()
+		for _, plr in ipairs(players:GetPlayers()) do
+			if plr == player then continue end
+			local nowImmune = isPlayerImmune(plr)
+			local prevImmune = immuneStateMap[plr] == true
+			if nowImmune ~= prevImmune then
+				immuneStateMap[plr] = nowImmune
+				if config.target.lastplayer == plr or (config.target.character and players:GetPlayerFromCharacter(config.target.character) == plr) then
+					config.target.immune = nowImmune
+					if nowImmune then
+						config.voidspam.phase = nil
+						clrVoidSnap()
+						indicator.Color = Color3.fromRGB(180, 0, 255)
+						stopsync()
+					else
+						indicator.Color = Color3.fromRGB(255, 50, 50)
+						if config.target.enabled and config.target.character and valid(config.target.character) then
+							startsync()
+						end
+					end
+				end
+			end
+		end
+	end)
+
+	players.PlayerRemoving:Connect(function(plr)
+		immuneStateMap[plr] = nil
+	end)
+
+	local function cleartarget()
+		config.target.enabled = false
+		stopsync()
+		config.target.character = nil
+		config.target.lastchar = nil
+		config.target.lastplayer = nil
+		config.target.manualkey = false
+		config.target.immune = false
+		indicator.Color = Color3.fromRGB(255, 50, 50)
+	end
+
+	local function settarget(char)
+		if not char then return end
+		local targetplr = players:GetPlayerFromCharacter(char)
+		config.target.enabled = true
+		config.target.character = char
+		config.target.lastchar = char
+		config.target.lastplayer = targetplr
+		local imm = isPlayerImmune(targetplr)
+		config.target.immune = imm
+		if imm then
+			indicator.Color = Color3.fromRGB(180, 0, 255)
+			stopsync()
+		else
+			indicator.Color = Color3.fromRGB(255, 50, 50)
+			eqSlot()
+			startsync()
+		end
+	end
+
+	local function updatesling()
+		local slingon = isSling(getweapon())
+		local hastarget = config.target.enabled and config.target.character ~= nil and not config.target.immune
+		if slingon then
+			if getgenv().InstanceSetUnderground then
+				getgenv().InstanceSetUnderground(true)
+			end
+			vhState.active = hastarget
+			if hastarget and not config.state.csyncactive then
+				startsync()
+			elseif not hastarget and config.state.csyncactive then
+				stopsync()
+			end
+		else
+			local underToggleOn = Toggles and Toggles.AntiAimUnderground and Toggles.AntiAimUnderground.Value == true
+			if not underToggleOn and getgenv().InstanceSetUnderground then
+				getgenv().InstanceSetUnderground(false)
+			end
+			vhState.active = false
+		end
+	end
+
+	runsvc.RenderStepped:Connect(function()
+		if shouldSuppressGameplayOverlays() then return end
+		if config.target.enabled and config.target.character and config.prediction.enabled then
+			updatevel()
+		end
+	end)
+
+	runsvc.Heartbeat:Connect(function()
+		updatesling()
+		if config.target.auto and not config.target.manualkey then
+			if not config.target.enabled or not config.target.character or not valid(config.target.character) or config.target.immune then
+				local newtarget = nearest()
+				if newtarget then
+					if config.target.enabled then stopsync() end
+					settarget(newtarget)
+				end
+			end
+		end
+		if config.target.enabled and config.target.character then
+			if not valid(config.target.character) then
+				cleartarget()
+				return
+			end
+			local curPlr = players:GetPlayerFromCharacter(config.target.character)
+			if isPlayerImmune(curPlr) then
+				config.target.immune = true
+				stopsync()
+				return
+			else
+				config.target.immune = false
+			end
+			eqSlot()
+			if config.target.autoshoot and not config.target.immune then
+				autoshoot()
+			end
+		end
+	end)
+
+	ragebot.config = config
+	ragebot.nearest = nearest
+	ragebot.settarget = settarget
+	ragebot.cleartarget = cleartarget
+	ragebot.refreshAtk = refreshAtk
+	ragebot.eqSlot = eqSlot
+end
+
+-- ==========================================
+-- SLIDE BOOST (FIXED & UNIFIED)
+-- ==========================================
+_G.Features = _G.Features or {}
+_G.Features.SlideBoost = _G.Features.SlideBoost or {
+	Enabled = false,
+	Speed = 120,
+}
+
+local slideBoostConn = nil
+local function updateSlideBoostLoop()
+	if slideBoostConn then
+		slideBoostConn:Disconnect()
+		slideBoostConn = nil
+	end
+	if not _G.Features.SlideBoost.Enabled then return end
+
+	local mech = safeResolveModule(function()
+		local ps = LocalPlayer:FindFirstChild("PlayerScripts")
+		local ctrl = ps and ps:FindFirstChild("Controllers")
+		local mc = ctrl and ctrl:FindFirstChild("MechanicsController")
+		return mc and require(mc) or nil
+	end)
+
+	slideBoostConn = RunService.Heartbeat:Connect(function()
+		if not _G.Features.SlideBoost.Enabled then return end
+		local targetSpeed = tonumber(_G.Features.SlideBoost.Speed) or 120
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not hrp or not hum then return end
+
+		-- 1) MechanicsController 슬라이드 부스트 적용 (0 벡터 .Unit NaN 방지)
+		if mech and mech.IsSliding then
+			pcall(function()
+				local sv = mech._sliding_velocity
+				if sv and typeof(sv) == "Instance" and sv.Velocity.Magnitude > 0.01 then
+					sv.Velocity = sv.Velocity.Unit * targetSpeed
+				end
+			end)
+		end
+
+		-- 2) 키보드/패드 슬라이드 입력 시 수평 속도 부스트
+		local isSlidingKey = UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
+			or UserInputService:IsKeyDown(Enum.KeyCode.ButtonR3)
+		if isSlidingKey then
+			local moveDir = hum.MoveDirection
+			local dir = moveDir.Magnitude > 0.01 and Vector3.new(moveDir.X, 0, moveDir.Z).Unit
+				or Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z).Unit
+			if dir.Magnitude > 0.01 then
+				pcall(function()
+					hrp.AssemblyLinearVelocity = Vector3.new(dir.X * targetSpeed, hrp.AssemblyLinearVelocity.Y, dir.Z * targetSpeed)
+				end)
+			end
+		end
+	end)
+end
+
+-- ==========================================
+-- ANTI AIM (FIXED)
+-- ==========================================
+do
+	local aaSettings = {
+		enabled = false,
+		yawtype = "none",
+		pitchtype = "none",
+		angletype = "none",
+		customangle = 0,
+		minspeed = 10,
+		maxspeed = 20,
+		minangle = 30,
+		maxangle = 60,
+		randomangle = false,
+	}
+
+	local aaState = {
+		framecounter = 0,
+		smoothyaw = 0,
+		smoothpitch = 0,
+		smoothroll = 0,
+	}
+
+	local underground_enabled = false
+	local underground_oldpos = nil
+
+	local fighter_controller = safeResolveModule(function()
+		local ps = LocalPlayer:FindFirstChild("PlayerScripts")
+		local ctrl = ps and ps:FindFirstChild("Controllers")
+		local fc = ctrl and ctrl:FindFirstChild("FighterController")
+		return fc and instanceSafeRequire(fc, 4) or nil
+	end)
+	local local_fighter = fighter_controller and fighter_controller.LocalFighter
+
+	local camera_controller = safeResolveModule(function()
+		local ps = LocalPlayer:FindFirstChild("PlayerScripts")
+		local ctrl = ps and ps:FindFirstChild("Controllers")
+		local cc = ctrl and ctrl:FindFirstChild("CameraController")
+		return cc and instanceSafeRequire(cc, 4) or nil
+	end)
+
+	local function getFloorBelowPosition(pos)
+		local rayOrigin = pos
+		local rayDirection = Vector3.new(0, -500, 0)
+		local raycastParams = RaycastParams.new()
+		raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+		if local_fighter and local_fighter.Entity and local_fighter.Entity.RootPart and local_fighter.Entity.RootPart.Parent then
+			raycastParams.FilterDescendantsInstances = { local_fighter.Entity.RootPart.Parent }
+		end
+		local result = Workspace:Raycast(rayOrigin, rayDirection, raycastParams)
+		if result then
+			return CFrame.new(Vector3.new(pos.X, result.Position.Y - 2, pos.Z))
+		end
+		return nil
+	end
+
+	if camera_controller and type(camera_controller.Update) == "function" then
+		local old_underground_camera_controller = camera_controller.Update
+		camera_controller.Update = function(...)
+			if underground_enabled and local_fighter and local_fighter.Entity and local_fighter.Entity.RootPart and underground_oldpos then
+				pcall(function()
+					local_fighter.Entity.RootPart.CFrame = underground_oldpos
+				end)
+			end
+			return old_underground_camera_controller(...)
+		end
+	end
+
+	RunService.Heartbeat:Connect(function()
+		if getgenv().InstanceConfigLoading then return end
+		if not underground_enabled then
+			underground_oldpos = nil
+			return
+		end
+		if local_fighter and local_fighter.Entity and local_fighter.Entity.RootPart then
+			underground_oldpos = local_fighter.Entity.RootPart.CFrame
+			local floorCFrame = getFloorBelowPosition(local_fighter.Entity.RootPart.Position)
+			if floorCFrame then
+				pcall(function()
+					local_fighter.Entity.RootPart.CFrame = floorCFrame
+				end)
+			end
+		end
+	end)
+
+	local function randRange(minVal, maxVal)
+		local a, b = tonumber(minVal) or 0, tonumber(maxVal) or 0
+		if b < a then a, b = b, a end
+		return a + math.random() * (b - a)
+	end
+
+	local antiaim = {
+		calculateyaw = function()
+			local yaw = 0
+			local currenttime = tick()
+			if aaSettings.yawtype == "jitter" then
+				local minangle = math.rad(aaSettings.minangle)
+				local maxangle = math.rad(aaSettings.maxangle)
+				if aaSettings.randomangle then
+					yaw = randRange(-maxangle, maxangle)
+				else
+					yaw = math.random() > 0.5 and minangle or -minangle
+				end
+			elseif aaSettings.yawtype == "spinbot" then
+				local speed = randRange(aaSettings.minspeed / 10, aaSettings.maxspeed / 10)
+				yaw = (currenttime * speed) % (2 * math.pi)
+			elseif aaSettings.yawtype == "random" then
+				if aaState.framecounter % 30 == 0 then
+					aaState.smoothyaw = randRange(-math.rad(aaSettings.maxangle), math.rad(aaSettings.maxangle))
+				end
+				yaw = aaState.smoothyaw
+			end
+			return yaw
+		end,
+		calculatepitch = function()
+			local pitch = 0
+			if aaSettings.pitchtype == "jitter" then
+				local minangle = math.rad(aaSettings.minangle)
+				local maxangle = math.rad(aaSettings.maxangle)
+				if aaSettings.randomangle then
+					pitch = randRange(-maxangle, maxangle)
+				else
+					pitch = math.random() > 0.5 and minangle or -minangle
+				end
+			elseif aaSettings.pitchtype == "spinbot" then
+				pitch = math.sin(tick() * (aaSettings.maxspeed / 10)) * math.rad(aaSettings.maxangle)
+			elseif aaSettings.pitchtype == "random" then
+				if aaState.framecounter % 20 == 0 then
+					aaState.smoothpitch = randRange(math.rad(-89), math.rad(89))
+				end
+				pitch = aaState.smoothpitch
+			end
+			return pitch
+		end,
+		calculateroll = function()
+			if aaSettings.angletype == "tilt 45" then return math.rad(45)
+			elseif aaSettings.angletype == "tilt 90" then return math.rad(90)
+			elseif aaSettings.angletype == "upside down" then return math.rad(180)
+			elseif aaSettings.angletype == "custom" then return math.rad(aaSettings.customangle)
+			end
+			return 0
+		end,
+	}
+
+	local function updantiaim()
+		if not aaSettings.enabled then return end
+		if getgenv().InstanceConfigLoading then return end
+		if aaSettings.yawtype == "none" and aaSettings.pitchtype == "none" and aaSettings.angletype == "none" then
+			return
+		end
+		local character = LocalPlayer.Character
+		local rootpart = character and character:FindFirstChild("HumanoidRootPart")
+		if not rootpart or not rootpart.Parent then return end
+
+		aaState.framecounter += 1
+		local calculatedyaw = antiaim.calculateyaw()
+		local calculatedpitch = antiaim.calculatepitch()
+		local calculatedroll = antiaim.calculateroll()
+		local rotationcframe = CFrame.Angles(calculatedpitch, calculatedyaw, calculatedroll)
+
+		pcall(function()
+			rootpart.CFrame = rootpart.CFrame * rotationcframe
+		end)
+	end
+
+	local function flushAntiAimMovementState()
+		underground_oldpos = nil
+		aaState.framecounter = 0
+		aaState.smoothyaw = 0
+		aaState.smoothpitch = 0
+		aaState.smoothroll = 0
+		local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			pcall(function()
+				hrp.AssemblyAngularVelocity = Vector3.zero
+			end)
+		end
+	end
+
+	getgenv().InstanceSetUnderground = function(val)
+		underground_enabled = val == true
+		getgenv().InstanceUndergroundEnabled = underground_enabled
+		if not underground_enabled then
+			underground_oldpos = nil
+		end
+	end
+
+	LocalPlayer.CharacterAdded:Connect(function()
+		task.defer(flushAntiAimMovementState)
+	end)
+
+	local antiaimbox = Tabs.Combat:AddLeftGroupbox("Anti Aim")
+	antiaimbox:AddToggle("AntiAimEnable", {
+		Text = "Enable",
+		Default = false,
+		Callback = function(value)
+			aaSettings.enabled = value
+			if not value then
+				flushAntiAimMovementState()
+			end
+		end
+	})
+	antiaimbox:AddDropdown("AntiAimYaw", {
+		Values = {"none", "jitter", "spinbot", "random"},
+		Default = "none",
+		Text = "Yaw",
+		Callback = function(value) aaSettings.yawtype = value end
+	})
+	antiaimbox:AddDropdown("AntiAimPitch", {
+		Values = {"none", "jitter", "spinbot", "random"},
+		Default = "none",
+		Text = "Pitch",
+		Callback = function(value) aaSettings.pitchtype = value end
+	})
+	antiaimbox:AddDropdown("AntiAimAngle", {
+		Values = {"none", "tilt 45", "tilt 90", "upside down", "custom"},
+		Default = "none",
+		Text = "Angle",
+		Callback = function(value) aaSettings.angletype = value end
+	})
+	antiaimbox:AddSlider("AntiAimCustomAngle", {
+		Text = "Custom Angle",
+		Default = 0, Min = 0, Max = 360, Rounding = 1, Suffix = "°",
+		Callback = function(value) aaSettings.customangle = value end
+	})
+	antiaimbox:AddSlider("speedslider", {
+		Text = "min speed",
+		Default = 10, Min = 1, Max = 50, Rounding = 1,
+		Callback = function(value) aaSettings.minspeed = value end
+	})
+	antiaimbox:AddSlider("angleslider", {
+		Text = "max speed",
+		Default = 20, Min = 1, Max = 100, Rounding = 1,
+		Callback = function(value) aaSettings.maxspeed = value end
+	})
+	antiaimbox:AddSlider("minangleslider", {
+		Text = "min angle",
+		Default = 30, Min = 1, Max = 180, Rounding = 1, Suffix = "°",
+		Callback = function(value) aaSettings.minangle = value end
+	})
+	antiaimbox:AddSlider("maxangleslider", {
+		Text = "max angle",
+		Default = 60, Min = 1, Max = 180, Rounding = 1, Suffix = "°",
+		Callback = function(value) aaSettings.maxangle = value end
+	})
+	antiaimbox:AddToggle("randomangle", {
+		Text = "Random Angle",
+		Default = false,
+		Callback = function(value) aaSettings.randomangle = value end
+	})
+	antiaimbox:AddToggle("AntiAimUnderground", {
+		Text = "Underground",
+		Default = false,
+		Callback = function(value)
+			getgenv().InstanceSetUnderground(value)
+		end
+	})
+
+	RunService.Heartbeat:Connect(updantiaim)
+end
+
+-- ==========================================
+-- RAGEBOT UI & MISC SLIDE BOOST UI
+-- ==========================================
+do
+	local config = ragebot.config
+	local rageGroup = Tabs.Combat:AddRightGroupbox("Ragebot")
+
+	rageGroup:AddToggle("TargetOn", {
+		Text = "Enable",
+		Default = false,
+		Callback = function(val)
+			config.target.rageMasterOn = val
+			if config.target.auto then return end
+			if val then
+				local target = ragebot.nearest()
+				if target then
+					config.target.manualkey = true
+					ragebot.settarget(target)
+				end
+			else
+				ragebot.cleartarget()
+			end
+		end
+	}):AddKeyPicker("TargetKey", {
+		Text = "Ragebot",
+		Default = "None",
+		Mode = "Toggle",
+		Callback = function()
+			if config.target.auto then return end
+			if config.target.enabled and config.target.character then
+				ragebot.cleartarget()
+			else
+				local target = ragebot.nearest()
+				if target then
+					config.target.manualkey = true
+					ragebot.settarget(target)
+				end
+			end
+		end
+	})
+
+	rageGroup:AddToggle("AutoTarget", {
+		Text = "Auto Target",
+		Default = false,
+		Callback = function(val) config.target.auto = val end
+	})
+
+	rageGroup:AddDropdown("AutoTargetAttackPos", {
+		Text = "attack position",
+		Default = "default",
+		Values = { "default", "under" },
+		Callback = function(val)
+			config.target.attackPosition = val
+			if config.state.csyncactive and ragebot.refreshAtk then ragebot.refreshAtk() end
+		end,
+	})
+
+	rageGroup:AddSlider("UnderAttackOffset", {
+		Text = "Under Offset",
+		Default = config.target.underOffset,
+		Min = 1, Max = 25, Rounding = 1, Compact = true,
+		Callback = function(val)
+			config.target.underOffset = val
+			if config.state.csyncactive and ragebot.refreshAtk then ragebot.refreshAtk() end
+		end,
+	})
+
+	rageGroup:AddDropdown("TargetPart", {
+		Text = "Hit Part",
+		Default = "Head",
+		Values = { "Head", "HumanoidRootPart", "Torso", "UpperTorso", "Closest", "Random" },
+		Callback = function(val) config.target.hitpart = val end
+	})
+
+	rageGroup:AddToggle("PredictT", {
+		Text = "Prediction",
+		Default = false,
+		Callback = function(val) config.prediction.enabled = val end
+	})
+
+	rageGroup:AddSlider("PredictMul", {
+		Text = "Prediction Mult",
+		Default = 1.2, Min = 0.1, Max = 3.0, Rounding = 1,
+		Callback = function(val) config.prediction.multiplier = val end
+	})
+end
+
+local slideBox = Tabs.Misc:AddRightGroupbox("Slide Boost")
+slideBox:AddToggle("slide_boost", {
+	Text = "Enable",
+	Default = _G.Features.SlideBoost.Enabled,
+	Callback = function(Value)
+		_G.Features.SlideBoost.Enabled = Value
+		updateSlideBoostLoop()
+	end
+})
+slideBox:AddSlider("slide_speed", {
+	Text = "Slide Boost Speed",
+	Default = _G.Features.SlideBoost.Speed,
+	Min = 16, Max = 500, Compact = true, Rounding = 0,
+	Callback = function(Value)
+		_G.Features.SlideBoost.Speed = Value
+	end
+})
+
+-- ==========================================
+-- UI SETTINGS (THEME & CONFIG)
+-- ==========================================
+local MenuGroup = Tabs["UI Settings"]:AddLeftGroupbox("Menu")
+MenuGroup:AddButton("Unload", function()
+	_G.Features.SlideBoost.Enabled = false
+	updateSlideBoostLoop()
+	Library:Unload()
+end)
+MenuGroup:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", { Default = "RightShift", NoUI = true, Text = "Menu keybind" })
+Library.ToggleKeybind = Options.MenuKeybind
+
+ThemeManager:SetLibrary(Library)
+SaveManager:SetLibrary(Library)
+SaveManager:IgnoreThemeSettings()
+SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
+ThemeManager:SetFolder("BazaHub")
+SaveManager:SetFolder("BazaHub/Rivals")
+SaveManager:BuildConfigSection(Tabs["UI Settings"])
+ThemeManager:ApplyToTab(Tabs["UI Settings"])
